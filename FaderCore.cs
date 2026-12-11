@@ -34,6 +34,38 @@ namespace WDE.PedalCFader
         float _ticks;        // current inertia in ticks
         bool  _first = true; // first target snaps instead of ramping
 
+        // ── Bad-input guard (v1.0.1) ───────────────────────────────────────────────
+        // The fader has no audio feedback state, so a NaN, Inf or huge sample cannot
+        // latch it, but without this it passes them straight downstream, where any
+        // machine with IIR or envelope state (Pedal Comp, Master N) latches on them.
+        // x - x == 0 holds only for finite x; NaN fails every comparison.
+        public const float CleanLimit = 32768f * 1024f;   // +60 dBFS in the Buzz ±32768 domain
+
+        public static float Clean(float x)
+        {
+            if (x - x != 0f) return 0f;          // NaN, +Inf, -Inf
+            if (x > CleanLimit) return CleanLimit;
+            if (x < -CleanLimit) return -CleanLimit;
+            return x;
+        }
+
+        /// <summary>Safety net: gains come from parameters and should never be
+        /// non-finite. If they ever are, jump to the targets and end the ramp.</summary>
+        public bool EnsureHealthy()
+        {
+            float sum = 0f;
+            for (int c = 0; c < MaxChannels; c++) sum += _cur[c] + _tgt[c] + _step[c];
+            if (sum - sum == 0f) return true;
+            for (int c = 0; c < MaxChannels; c++)
+            {
+                if (_tgt[c] - _tgt[c] != 0f) _tgt[c] = 0f;
+                _cur[c] = _tgt[c];
+                _step[c] = 0f;
+            }
+            _rampLeft = 0;
+            return false;
+        }
+
         public float Current(int ch) => _cur[ch];
         public float Target(int ch)  => _tgt[ch];
         public int   RampLeft        => _rampLeft;

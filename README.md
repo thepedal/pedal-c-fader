@@ -47,4 +47,27 @@ in the right-click **About...** box after deploying. If ReBuzz was running, the
 copy fails silently and you'll still have the old DLL.
 
 Files: `PedalCFader.cs` (machine and ReBuzz glue), `FaderCore.cs` (fader maths
-with no SDK dependency).
+with no SDK dependency), `tests/` (headless tests).
+
+## Tests
+
+`tests/run.sh` builds the machine sources against stub SDK types and drives
+`Work` directly. It needs the .NET 10 SDK, but not ReBuzz. It covers NaN, ±Inf
+and 1e30 input on heard, fading, silent and unused pins, plus a NaN injected
+into the gain state.
+
+## Changes
+
+**v1.0.1** — bad input is no longer passed downstream.
+- Each NaN or Inf input sample came out as NaN on both channels, and a huge
+  value came out unchanged. That was enough to lock up the next machine that
+  has filter or envelope state, such as Pedal Comp or Pedal Master N, until
+  the song was reloaded. C-fader itself always recovered on the next sample,
+  because its gains come only from its parameters.
+- Each input sample is now cleaned: NaN and Inf become 0, and anything beyond
+  +60 dBFS (±32768 × 1024) is clamped.
+- Safety net: the gain state is checked before and after each mix. If it is
+  ever non-finite, the gains jump to their targets and the glide ends.
+- Normal audio is bit-identical to v1.0.0.
+
+**v1.0.0** — first release.

@@ -25,7 +25,7 @@ namespace WDE.PedalCFader
                  InputCount = FaderCore.MaxChannels, OutputCount = 1)]
     public class PedalCFaderMachine : IBuzzMachine, IDisposable
     {
-        internal const string Version = "1.0.0";
+        internal const string Version = "1.0.1";
 
         readonly IBuzzMachineHost host;
         readonly FaderCore core = new FaderCore();
@@ -159,12 +159,19 @@ namespace WDE.PedalCFader
                 Sample[] src = c < pins ? input[c] : null;
                 if (src == null) { _inL[c] = null; _inR[c] = null; continue; }
                 float[] l = _bufL[c], r = _bufR[c];
-                for (int s = 0; s < n; s++) { l[s] = src[s].L; r[s] = src[s].R; }
+                for (int s = 0; s < n; s++)
+                {
+                    l[s] = FaderCore.Clean(src[s].L);
+                    r[s] = FaderCore.Clean(src[s].R);
+                }
                 _inL[c] = l; _inR[c] = r;
             }
 
             // Run even with no output connected, so gains keep tracking the ramp.
+            // Gain-state check before and after the mix (cheap: 18 adds each).
+            core.EnsureHealthy();
             bool active = core.Process(_inL, _inR, _outL, _outR, n);
+            core.EnsureHealthy();
 
             if (outBuf == null) return false;
             for (int s = 0; s < n; s++) { outBuf[s].L = _outL[s]; outBuf[s].R = _outR[s]; }

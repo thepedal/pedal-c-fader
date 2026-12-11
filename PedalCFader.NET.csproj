@@ -14,6 +14,12 @@
     <NoWarn>MSB3277</NoWarn>
   </PropertyGroup>
 
+  <!-- tests/ is a separate headless harness with stub SDK types; keep it out of the machine dll -->
+  <ItemGroup>
+    <Compile Remove="tests\**" />
+    <None Remove="tests\**" />
+  </ItemGroup>
+
   <ItemGroup>
     <Reference Include="BuzzGUI.Interfaces">
       <HintPath>C:\Program Files\ReBuzz\BuzzGUI.Interfaces.dll</HintPath>
